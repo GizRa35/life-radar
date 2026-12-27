@@ -1,0 +1,68 @@
+name: iOS imzasız derleme
+
+# Bu depodaki Apple anahtarı geçersiz. Uygulama burada imzasız derlenir;
+# imzalama ve TestFlight yüklemesi GizRa35/sozden-ise > "Life Radar'ı TestFlight'a yükle" ile yapılır.
+
+on:
+  workflow_dispatch:
+
+env:
+  TEAM_ID: 7K8SDL5G3Q
+  API_BASE: https://life-radar.liferadar-kaya.workers.dev
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: En güncel Xcode'u seç (Firebase SDK Swift 6 / Xcode 16+ ister)
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.24.5
+          channel: stable
+          cache: true
+
+      - name: Araçlar (xcodeproj + codemagic-cli-tools)
+        run: |
+          gem install xcodeproj || sudo gem install xcodeproj
+          pip3 install --break-system-packages codemagic-cli-tools || pip3 install codemagic-cli-tools
+
+      - name: Flutter paketleri
+        run: flutter pub get
+
+      - name: Dart analizi (teşhis — durdurmaz)
+        run: flutter analyze 2>&1 | tail -40 || true
+
+      - name: GoogleService-Info.plist çöz
+        run: echo "$GOOGLE_SERVICE_INFO_PLIST" | base64 -d > ios/Runner/GoogleService-Info.plist
+        env:
+          GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
+
+      - name: CocoaPods
+        run: cd ios && pod install
+
+      - name: Widget hedefini ekle (RiskWidget)
+        run: ruby ios/add_widget_target.rb
+
+      - name: Flutter iOS derle (imzasız)
+        run: |
+          BUILD_NUM=$(date +%s)
+          echo "BUILD_NUM=$BUILD_NUM" >> "$GITHUB_ENV"
+          flutter build ios --release --no-codesign \
+            --build-number=$BUILD_NUM \
+            --dart-define=API_BASE=$API_BASE
+
+      - name: İmzasız uygulamayı aktar
+        run: ditto -c -k --keepParent build/ios/iphoneos/Runner.app "$RUNNER_TEMP/Runner.app.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: imzasiz-app
+          path: ${{ runner.temp }}/Runner.app.zip
+          retention-days: 1
+          if-no-files-found: error
