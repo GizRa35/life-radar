@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../core/i18n.dart';
 import '../core/media.dart';
@@ -165,6 +167,8 @@ class ProfileScreen extends StatelessWidget {
 
         _SectionTitle(t('Hesap'), icon: Icons.account_circle_outlined),
         const _AccountTile(),
+
+        const _OtherApps(),
 
         const SizedBox(height: 24),
         Center(
@@ -622,6 +626,53 @@ class _AccountTile extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// App Store'da yayında olan diğer uygulamalarımız: (simge, ad, TR, EN, App Store no).
+/// EN boşsa uygulama yalnızca Türkçedir ve İngilizce arayüzde gösterilmez.
+const List<(String, String, String, String?, String)> _otherApps = [
+  ('🌙', 'Ninni', 'Bebek uyutma sesleri', 'Baby sleep sounds', '6847113771'),
+  ('🍒', 'Mola', 'Tükenmişlik testi ve kısa molalar', 'Burnout test and short breaks', '6845005833'),
+  ('💬', 'Konuş 60', 'Her gün 60 saniye İngilizce konuşma', null, '6844568606'),
+  ('🍅', 'Pazar Fiyatı', 'Pazar ve hal fiyatları', null, '6841845653'),
+  ('🧭', 'Yerel Rota', 'Yerlilerin önerdiği gezilecek yerler', null, '6843954121'),
+];
+
+class _OtherApps extends StatelessWidget {
+  const _OtherApps();
+
+  @override
+  Widget build(BuildContext context) {
+    // Uygulamalar şimdilik yalnızca App Store'da; Android ve web'de gizli.
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) {
+      return const SizedBox.shrink();
+    }
+    final en = i18nLang == 'en';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _SectionTitle(t('Diğer uygulamalarımız'), icon: Icons.apps_outlined),
+        for (final (icon, name, tr, enSub, id) in _otherApps)
+          if (!en || enSub != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Card(
+                child: ListTile(
+                  leading: Text(icon, style: const TextStyle(fontSize: 24)),
+                  title: Text(name,
+                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text(en ? enSub! : tr),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => launchUrl(
+                    Uri.parse('https://apps.apple.com/app/id$id'),
+                    mode: LaunchMode.externalApplication,
+                  ),
+                ),
+              ),
+            ),
+      ],
     );
   }
 }

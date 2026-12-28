@@ -26,6 +26,7 @@ const Map<String, String> _en = {
   'Radar': 'Radar',
   'Rehber': 'Guide',
   'Profil': 'Profile',
+  'Diğer uygulamalarımız': 'More from us',
 
   // --- Ortak ---
   'Ara': 'Search',
